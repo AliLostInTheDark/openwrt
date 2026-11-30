@@ -247,9 +247,20 @@ mac80211_hostapd_setup_base() {
 	case "$htmode" in
 		VHT20|HE20|EHT20) enable_ac=1;;
 		VHT40|HE40|EHT40)
-			case "$(( (($channel / 4) + $chan_ofs) % 2 ))" in
-				1) idx=$(($channel + 2));;
-				0) idx=$(($channel - 2));;
+			case "$hwmode" in
+				a)
+					case "$(( (($channel / 4) + $chan_ofs) % 2 ))" in
+						1) idx=$(($channel + 2));;
+						0) idx=$(($channel - 2));;
+					esac
+				;;
+				*)
+					if [ "$channel" -lt 7 ]; then
+						idx=$(($channel + 2))
+					else
+						idx=$(($channel - 2))
+					fi
+				;;
 			esac
 			enable_ac=1
 			vht_center_seg0=$idx
@@ -317,7 +328,6 @@ mac80211_hostapd_setup_base() {
 		esac
 		[ -n "$op_class" ] && append base_cfg "op_class=$op_class" "$N"
 	}
-	[ "$hwmode" = "a" ] || enable_ac=0
 	[ "$band" = "6g" ] && enable_ac=0
 
 	if [ "$enable_ac" != "0" ]; then
