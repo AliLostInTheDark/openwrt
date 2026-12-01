@@ -55,7 +55,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
 
 --- a/drivers/net/wireless/ath/ath11k/ce.c
 +++ b/drivers/net/wireless/ath/ath11k/ce.c
-@@ -718,6 +718,9 @@ int ath11k_ce_send(struct ath11k_base *a
+@@ -719,6 +719,9 @@ int ath11k_ce_send(struct ath11k_base *a
  	u8 byte_swap_data = 0;
  	int num_used;
  
@@ -65,7 +65,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	/* Check if some entries could be regained by handling tx completion if
  	 * the CE has interrupts disabled and the used entries is more than the
  	 * defined usage threshold.
-@@ -740,9 +743,6 @@ int ath11k_ce_send(struct ath11k_base *a
+@@ -741,9 +744,6 @@ int ath11k_ce_send(struct ath11k_base *a
  			ath11k_ce_poll_send_completed(ab, pipe->pipe_num);
  	}
  
@@ -75,7 +75,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	spin_lock_bh(&ab->ce.ce_lock);
  
  	write_index = pipe->src_ring->write_index;
-@@ -866,6 +866,9 @@ void ath11k_ce_cleanup_pipes(struct ath1
+@@ -867,6 +867,9 @@ void ath11k_ce_cleanup_pipes(struct ath1
  	struct ath11k_ce_pipe *pipe;
  	int pipe_num;
  

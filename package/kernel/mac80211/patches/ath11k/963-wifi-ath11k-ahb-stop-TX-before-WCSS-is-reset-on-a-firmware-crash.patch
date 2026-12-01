@@ -182,7 +182,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  		struct iommu_domain *iommu_domain;
 --- a/drivers/net/wireless/ath/ath11k/ce.c
 +++ b/drivers/net/wireless/ath/ath11k/ce.c
-@@ -745,6 +745,12 @@ int ath11k_ce_send(struct ath11k_base *a
+@@ -746,6 +746,12 @@ int ath11k_ce_send(struct ath11k_base *a
  
  	spin_lock_bh(&ab->ce.ce_lock);
  
@@ -195,7 +195,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	write_index = pipe->src_ring->write_index;
  	nentries_mask = pipe->src_ring->nentries_mask;
  
-@@ -791,6 +797,7 @@ int ath11k_ce_send(struct ath11k_base *a
+@@ -792,6 +798,7 @@ int ath11k_ce_send(struct ath11k_base *a
  err_unlock:
  	spin_unlock_bh(&srng->lock);
  

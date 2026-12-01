@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] net: ethernet: qualcomm: edma: spread Tx completion IRQs over cores
 
 Like the Rx descriptor rings, EDMA exposes multiple Tx completion rings
@@ -16,7 +18,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
 
 --- a/drivers/net/ethernet/qualcomm/ppe/edma.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
-@@ -423,6 +423,9 @@ static int edma_irq_register(void)
+@@ -399,6 +399,9 @@ static int edma_irq_register(void)
  			goto txcmpl_ring_intr_req_fail;
  		}
  
@@ -26,7 +28,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		pr_debug("TXCMPL ring: %d IRQ:%d request success: %s\n",
  			 txcmpl->ring_start + i,
  			 edma_ctx->intr_info.intr_txcmpl[i],
-@@ -501,6 +504,7 @@ rxdesc_irq_name_alloc_fail:
+@@ -476,6 +479,7 @@ rxdesc_ring_irq_name_alloc_fail:
  	kfree(edma_rxdesc_irq_name);
  rxdesc_irq_name_alloc_fail:
  	for (i = 0; i < txcmpl->num_rings; i++) {
@@ -34,7 +36,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
  		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
  			 (void *)&edma_ctx->txcmpl_rings[i]);
-@@ -821,6 +825,8 @@ void edma_destroy(struct ppe_device *ppe
+@@ -797,6 +801,8 @@ void edma_destroy(struct ppe_device *ppe
  	/* Free IRQ for Tx cmpl rings. */
  	for (i = 0; i < txcmpl->num_rings; i++) {
  		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);

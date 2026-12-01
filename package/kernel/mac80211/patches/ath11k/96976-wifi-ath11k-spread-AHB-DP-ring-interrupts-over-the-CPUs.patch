@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] wifi: ath11k: spread AHB DP ring interrupts over the CPUs
 
 Commit "wifi: ath11k: spread the DP ring interrupts over the CPUs" enabled

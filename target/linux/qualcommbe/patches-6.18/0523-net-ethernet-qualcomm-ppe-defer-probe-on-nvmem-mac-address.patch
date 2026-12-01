@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] net: ethernet: qualcomm: ppe: defer probe on nvmem MAC address
 
 When qcom_ppe is built-in (CONFIG_QCOM_PPE=y), it probes before the SPI

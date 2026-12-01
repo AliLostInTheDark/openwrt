@@ -67,7 +67,7 @@ Signed-off-by: Julius Bairaktaris <julius@bairaktaris.de>
  	u64 ps_start_time;
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.c
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.c
-@@ -3279,6 +3279,10 @@ static int ath11k_dp_rx_h_verify_tkip_mi
+@@ -3283,6 +3283,10 @@ static int ath11k_dp_rx_h_verify_tkip_mi
  		key_idx = peer->mcast_keyidx;
  
  	key_conf = peer->keys[key_idx];

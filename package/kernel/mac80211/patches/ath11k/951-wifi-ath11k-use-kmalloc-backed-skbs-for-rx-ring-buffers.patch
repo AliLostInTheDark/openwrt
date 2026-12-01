@@ -52,7 +52,7 @@ Signed-off-by: Michael Phan <sonunix@gmail.com>
  		if (!IS_ALIGNED((unsigned long)skb->data,
  				DP_RX_BUFFER_ALIGN_SIZE)) {
  			skb_pull(skb,
-@@ -2839,12 +2841,14 @@ static struct sk_buff *ath11k_dp_rx_allo
+@@ -2872,12 +2874,14 @@ static struct sk_buff *ath11k_dp_rx_allo
  	struct sk_buff *skb;
  	dma_addr_t paddr;
  
@@ -71,7 +71,7 @@ Signed-off-by: Michael Phan <sonunix@gmail.com>
  		skb_pull(skb, PTR_ALIGN(skb->data, DP_RX_BUFFER_ALIGN_SIZE) -
 --- a/drivers/net/wireless/ath/ath11k/ce.c
 +++ b/drivers/net/wireless/ath/ath11k/ce.c
-@@ -331,12 +331,13 @@ static int ath11k_ce_rx_post_pipe(struct
+@@ -330,12 +330,13 @@ static int ath11k_ce_rx_post_pipe(struct
  
  	spin_lock_bh(&ab->ce.ce_lock);
  	while (pipe->rx_buf_needed) {

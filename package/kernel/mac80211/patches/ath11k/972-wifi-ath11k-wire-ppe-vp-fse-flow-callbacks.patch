@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] wifi: ath11k: wire PPE Virtual Port FSE flow callbacks
 
 Register ath11k's RX Flow Search Engine (FSE) add/delete callbacks with
@@ -38,7 +40,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  	ath11k_core_pdev_destroy(ab);
 --- a/drivers/net/wireless/ath/ath11k/dp.h
 +++ b/drivers/net/wireless/ath/ath11k/dp.h
-@@ -1762,5 +1762,7 @@ int ath11k_dp_rx_fse_flow_add(struct ath
+@@ -1766,5 +1766,7 @@ int ath11k_dp_rx_fse_flow_add(struct ath
  int ath11k_dp_rx_fse_flow_del(struct ath11k_base *ab,
  			      const u32 *src_ip, const u32 *dst_ip,
  			      u16 src_port, u16 dst_port, u8 ip_proto);
@@ -59,7 +61,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  #include "core.h"
  #include "dp_tx.h"
  #include "hal_tx.h"
-@@ -1209,6 +1211,89 @@ int ath11k_dp_rx_fse_flow_del(struct ath
+@@ -1202,6 +1204,89 @@ int ath11k_dp_rx_fse_flow_del(struct ath
  }
  EXPORT_SYMBOL(ath11k_dp_rx_fse_flow_del);
  

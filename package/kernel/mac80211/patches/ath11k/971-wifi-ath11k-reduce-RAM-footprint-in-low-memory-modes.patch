@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] wifi: ath11k: reduce RAM footprint in low-memory modes
 
 Upstream ath11k always allocates 1 GB enterprise-profile datapath rings
@@ -85,7 +87,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		if (ret) {
  			ath11k_warn(ab, "failed to set up tcl_comp ring (%d) :%d\n",
  				    i, ret);
-@@ -1270,13 +1270,14 @@ int ath11k_dp_alloc(struct ath11k_base *
+@@ -1270,7 +1270,8 @@ int ath11k_dp_alloc(struct ath11k_base *
  	if (ret)
  		goto fail_cmn_srng_cleanup;
  
@@ -95,13 +97,15 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  
  	for (i = 0; i < ab->hw_params.hal_params->num_tx_rings; i++) {
  		idr_init(&dp->tx_ring[i].txbuf_idr);
- 		spin_lock_init(&dp->tx_ring[i].tx_idr_lock);
+@@ -1278,7 +1279,7 @@ int ath11k_dp_alloc(struct ath11k_base *
  		dp->tx_ring[i].tcl_data_ring_id = i;
  
  		dp->tx_ring[i].tx_status_head = 0;
 -		dp->tx_ring[i].tx_status_tail = DP_TX_COMP_RING_SIZE - 1;
 +		dp->tx_ring[i].tx_status_tail = ath11k_dp_tx_comp_ring_size(ab) - 1;
  		dp->tx_ring[i].tx_status = kmalloc(size, GFP_KERNEL);
+ 		if (!dp->tx_ring[i].tx_status) {
+ 			ret = -ENOMEM;
 --- a/drivers/net/wireless/ath/ath11k/dp_rx.h
 +++ b/drivers/net/wireless/ath/ath11k/dp_rx.h
 @@ -91,6 +91,8 @@ int ath11k_dp_rx_mon_status_bufs_repleni
@@ -147,7 +151,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  static int ath11k_dp_rxdma_pdev_buf_setup(struct ath11k *ar)
  {
  	struct ath11k_pdev_dp *dp = &ar->dp;
-@@ -503,7 +527,8 @@ static int ath11k_dp_rxdma_pdev_buf_setu
+@@ -503,7 +528,8 @@ static int ath11k_dp_rxdma_pdev_buf_setu
  
  	ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_BUF);
  
@@ -157,7 +161,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		rx_ring = &dp->rxdma_mon_buf_ring;
  		ath11k_dp_rxdma_ring_buf_setup(ar, rx_ring, HAL_RXDMA_MONITOR_BUF);
  	}
-@@ -554,7 +579,7 @@ int ath11k_dp_pdev_reo_setup(struct ath1
+@@ -554,7 +580,7 @@ int ath11k_dp_pdev_reo_setup(struct ath1
  	for (i = 0; i < DP_REO_DST_RING_MAX; i++) {
  		ret = ath11k_dp_srng_setup(ab, &dp->reo_dst_ring[i],
  					   HAL_REO_DST, i, 0,
@@ -166,7 +170,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		if (ret) {
  			ath11k_warn(ab, "failed to setup reo_dst_ring\n");
  			goto err_reo_cleanup;
-@@ -580,7 +605,8 @@ static int ath11k_dp_rx_pdev_srng_alloc(
+@@ -580,7 +606,8 @@ static int ath11k_dp_rx_pdev_srng_alloc(
  	ret = ath11k_dp_srng_setup(ar->ab,
  				   &dp->rx_refill_buf_ring.refill_buf_ring,
  				   HAL_RXDMA_BUF, 0,
@@ -176,7 +180,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  	if (ret) {
  		ath11k_warn(ar->ab, "failed to setup rx_refill_buf_ring\n");
  		return ret;
-@@ -615,7 +641,7 @@ static int ath11k_dp_rx_pdev_srng_alloc(
+@@ -615,7 +642,7 @@ static int ath11k_dp_rx_pdev_srng_alloc(
  		ret = ath11k_dp_srng_setup(ar->ab,
  					   srng,
  					   HAL_RXDMA_MONITOR_STATUS, 0, dp->mac_id + i,
@@ -204,7 +208,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  	spin_unlock_bh(&tx_ring->tx_idr_lock);
  
  	if (unlikely(ret < 0)) {
-@@ -701,17 +701,17 @@ void ath11k_dp_tx_completion_handler(str
+@@ -701,17 +702,17 @@ void ath11k_dp_tx_completion_handler(str
  
  	ath11k_hal_srng_access_begin(ab, status_ring);
  
@@ -225,7 +229,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		      tx_ring->tx_status_tail))) {
  		/* TODO: Process pending tx_status messages when kfifo_is_full() */
  		ath11k_warn(ab, "Unable to process some of the tx_status ring desc because status_fifo is full\n");
-@@ -721,12 +721,12 @@ void ath11k_dp_tx_completion_handler(str
+@@ -721,12 +722,12 @@ void ath11k_dp_tx_completion_handler(str
  
  	spin_unlock_bh(&status_ring->lock);
  
@@ -240,7 +244,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		tx_status = &tx_ring->tx_status[tx_ring->tx_status_tail];
  		ath11k_dp_tx_status_parse(ab, tx_status, &ts);
  
-@@ -1230,10 +1230,17 @@ int ath11k_dp_tx_htt_monitor_mode_ring_c
+@@ -1230,10 +1231,17 @@ int ath11k_dp_tx_htt_monitor_mode_ring_c
  	}
  
  	if (ab->hw_params.rxdma1_enable) {

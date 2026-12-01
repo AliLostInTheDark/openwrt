@@ -1,4 +1,6 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Tue, 1 Dec 2026 22:00:00 +0530
 Subject: [PATCH] wifi: ath11k: add RX Flow Search Engine (FSE) setup and control support
 
 IPQ9574 WLAN.HK.2.9 firmware implements the HTT H2T Flow Search Engine
@@ -43,7 +45,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		.fixed_fw_mem = false,
  		.support_off_channel_tx = false,
  		.supports_multi_bssid = false,
-@@ -2376,6 +2377,12 @@ int ath11k_core_start(struct ath11k_base
+@@ -2376,6 +2377,12 @@ static int ath11k_core_start(struct ath1
  		goto err_reo_cleanup;
  	}
  
@@ -100,7 +102,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  struct ath11k_dp {
  	struct ath11k_base *ab;
  	enum ath11k_htc_ep_id eid;
-@@ -286,6 +319,7 @@ struct ath11k_dp {
+@@ -286,6 +321,7 @@ struct ath11k_dp {
  	spinlock_t reo_cmd_lock;
  	struct ath11k_hp_update_timer reo_cmd_timer;
  	struct ath11k_hp_update_timer tx_ring_timer[DP_TCL_NUM_RING_MAX];
@@ -108,7 +110,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  };
  
  /* HTT definitions */
-@@ -327,9 +361,41 @@ enum htt_h2t_msg_type {
+@@ -327,9 +363,41 @@ enum htt_h2t_msg_type {
  	HTT_H2T_MSG_TYPE_RX_RING_SELECTION_CFG	= 0xc,
  	HTT_H2T_MSG_TYPE_EXT_STATS_CFG		= 0x10,
  	HTT_H2T_MSG_TYPE_PPDU_STATS_CFG		= 0x11,
@@ -150,7 +152,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  #define HTT_VER_REQ_INFO_MSG_ID		GENMASK(7, 0)
  
  struct htt_ver_req_cmd {
-@@ -1690,5 +1754,13 @@ void ath11k_dp_shadow_init_timer(struct
+@@ -1690,5 +1758,13 @@ void ath11k_dp_shadow_init_timer(struct
  				 struct ath11k_hp_update_timer *update_timer,
  				 u32 interval, u32 ring_id);
  void ath11k_dp_stop_shadow_timers(struct ath11k_base *ab);
@@ -462,7 +464,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  	ath11k_dp_link_desc_cleanup(ab, dp->link_desc_banks,
  				    HAL_WBM_IDLE_LINK, &dp->wbm_idle_ring);
  
-@@ -1084,6 +1269,10 @@ int ath11k_dp_alloc(struct ath11k_base *
+@@ -1084,6 +1266,10 @@ int ath11k_dp_alloc(struct ath11k_base *
  	if (ret)
  		goto fail_link_desc_cleanup;
  
@@ -473,7 +475,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  	size = sizeof(struct hal_wbm_release_ring) * DP_TX_COMP_RING_SIZE;
  
  	for (i = 0; i < ab->hw_params.hal_params->num_tx_rings; i++) {
-@@ -1108,6 +1297,8 @@ int ath11k_dp_alloc(struct ath11k_base *
+@@ -1108,6 +1294,8 @@ int ath11k_dp_alloc(struct ath11k_base *
  	return 0;
  
  fail_cmn_srng_cleanup:
