@@ -1,0 +1,46 @@
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Subject: [PATCH] net: ethernet: qualcomm: ppe: defer probe on nvmem MAC address
+
+When qcom_ppe is built-in (CONFIG_QCOM_PPE=y), it probes before the SPI
+NAND nvmem-layout cells (0:ART) are registered. Because edma_port_setup()
+treats any non-zero return from of_get_mac_address() as missing and
+falls back to eth_hw_addr_random(), wan and lan1-lan4 receive random MAC
+addresses instead of their factory NVMEM MACs.
+
+Propagate -EPROBE_DEFER from of_get_mac_address() in edma_port_setup()
+so qcom_ppe cleanly defers until the NVMEM MAC provider is ready.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/ethernet/qualcomm/ppe/edma_port.c | 7 ++++++-
+ drivers/net/ethernet/qualcomm/ppe/ppe_port.c  | 3 ++-
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+--- a/drivers/net/ethernet/qualcomm/ppe/edma_port.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma_port.c
+@@ -461,7 +461,12 @@ int edma_port_setup(struct ppe_port *por
+ 	edma_set_ethtool_ops(netdev);
+ 
+ 	maddr = mac_addr;
+-	if (of_get_mac_address(np, maddr))
++	ret = of_get_mac_address(np, maddr);
++	if (ret == -EPROBE_DEFER) {
++		free_netdev(netdev);
++		return ret;
++	}
++	if (ret)
+ 		maddr = NULL;
+ 
+ 	if (maddr && is_valid_ether_addr(maddr)) {
+--- a/drivers/net/ethernet/qualcomm/ppe/ppe_port.c
++++ b/drivers/net/ethernet/qualcomm/ppe/ppe_port.c
+@@ -1404,7 +1404,8 @@ int ppe_port_mac_init(struct ppe_device
+ 
+ 		ret = edma_port_setup(&ppe_ports->port[i]);
+ 		if (ret) {
+-			dev_err(ppe_dev->dev, "QCOM EDMA port setup failed\n");
++			if (ret != -EPROBE_DEFER)
++				dev_err(ppe_dev->dev, "QCOM EDMA port setup failed\n");
+ 			goto err_port_setup;
+ 		}
+ 
