@@ -589,11 +589,10 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	set_bit(nexthop, ft->nexthop_used);
  	mutex_unlock(&ft->lock);
  
-@@ -1208,8 +1295,15 @@ err_pub_ip:
+@@ -1208,8 +1295,14 @@ err_pub_ip:
  err_vp:
  	if (flow->vp >= 0)
  		ppe_vp_put(ft->ppe_dev, flow->vp);
-+err_ivp:
 +	if (flow->ivp >= 0)
 +		ppe_vp_put(ft->ppe_dev, flow->ivp);
  err_unlock:
@@ -605,7 +604,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  err_free:
  	kfree(flow);
  
-@@ -1230,6 +1324,7 @@ static int ppe_ft_flow_destroy(struct pp
+@@ -1230,6 +1323,7 @@ static int ppe_ft_flow_destroy(struct pp
  	}
  
  	rhashtable_remove_fast(&ft->flows, &flow->node, ppe_ft_params);
@@ -613,7 +612,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  
  	if (ppe_ft_flow_hw_del(ft, flow)) {
  		ppe_ft_host_put(ft, &flow->entry);
-@@ -1239,6 +1334,7 @@ static int ppe_ft_flow_destroy(struct pp
+@@ -1239,6 +1333,7 @@ static int ppe_ft_flow_destroy(struct pp
  		ppe_ft_vlan_put(ft, flow->vlan);
  		ppe_ft_pub_ip_put(ft, flow->pub_ip);
  		ppe_vp_put(ft->ppe_dev, flow->vp);
@@ -621,7 +620,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	} else {
  		ppe_ft_flow_quarantine(ft, flow);
  		flow = NULL;
-@@ -1406,11 +1502,17 @@ int ppe_flowtable_setup(struct ppe_devic
+@@ -1406,11 +1501,17 @@ int ppe_flowtable_setup(struct ppe_devic
  		return -ENOMEM;
  
  	ft->ppe_dev = ppe_dev;
@@ -641,7 +640,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	INIT_LIST_HEAD(&ft->zombies);
 --- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
 +++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
-@@ -9,22 +9,40 @@
+@@ -9,22 +9,41 @@
   * entry points its physical port at the CPU and its unicast queue at
   * the CPU port's queue, so the packet lands on an EDMA ring already
   * NAT'd and rewritten, and the EDMA receive path transmits it out the
@@ -678,13 +677,14 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
 +#include <linux/rtnetlink.h>
  #include <linux/regmap.h>
 +#include <linux/skbuff.h>
++#include <net/ip.h>
  
  #include "edma.h"
 +#include "edma_tx.h"
  #include "ppe.h"
  #include "ppe_config.h"
  #include "ppe_flowtable.h"
-@@ -36,16 +54,31 @@
+@@ -36,16 +55,31 @@
  
  struct ppe_vp_slot {
  	struct net_device __rcu *dev;
@@ -716,7 +716,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  /* Program or tear down the L2_VP_PORT_TBL entry and unicast queue map
   * of a virtual port. The field set mirrors the vendor driver's
   * ppe_drv_port_alloc() for a wireless virtual port.
-@@ -103,6 +136,194 @@ static int ppe_vp_hw_set(struct ppe_devi
+@@ -103,6 +137,194 @@ static int ppe_vp_hw_set(struct ppe_devi
  					EDMA_CPU_PORT_PROFILE_ID);
  }
  
@@ -911,7 +911,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  /**
   * ppe_vp_get - Get a virtual port for a net device
   * @ppe_dev: PPE device
-@@ -124,6 +345,10 @@ int ppe_vp_get(struct ppe_device *ppe_de
+@@ -124,6 +346,10 @@ int ppe_vp_get(struct ppe_device *ppe_de
  		return -EOPNOTSUPP;
  
  	mutex_lock(&vp->lock);
@@ -922,7 +922,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  
  	for (i = 0; i < PPE_VP_SLOTS; i++) {
  		if (rcu_access_pointer(vp->slots[i].dev) == dev) {
-@@ -131,7 +356,8 @@ int ppe_vp_get(struct ppe_device *ppe_de
+@@ -131,7 +357,8 @@ int ppe_vp_get(struct ppe_device *ppe_de
  			mutex_unlock(&vp->lock);
  			return PPE_VP_PORT_BASE + i;
  		}
@@ -932,7 +932,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  		    !vp->slots[i].refcnt)
  			free = i;
  	}
-@@ -147,8 +373,19 @@ int ppe_vp_get(struct ppe_device *ppe_de
+@@ -147,8 +374,19 @@ int ppe_vp_get(struct ppe_device *ppe_de
  		return ret;
  	}
  
@@ -952,7 +952,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	mutex_unlock(&vp->lock);
  
  	/* Seed the carrier state so a flow to a down VAP is not reported
-@@ -179,23 +416,108 @@ void ppe_vp_put(struct ppe_device *ppe_d
+@@ -179,23 +417,108 @@ void ppe_vp_put(struct ppe_device *ppe_d
  	mutex_lock(&vpt->lock);
  
  	/* Drop a reference. The device may already have unregistered (dev NULL,
@@ -1068,7 +1068,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
   * ppe_vp_dev - Resolve a virtual port to its net device
   * @ppe_dev: PPE device
   * @vp: PPE port id of a virtual port
-@@ -225,6 +547,8 @@ static int ppe_vp_netdev_event(struct no
+@@ -225,6 +548,8 @@ static int ppe_vp_netdev_event(struct no
  	switch (event) {
  	case NETDEV_UNREGISTER:
  	case NETDEV_CHANGE:
@@ -1077,7 +1077,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	case NETDEV_UP:
  	case NETDEV_DOWN:
  		break;
-@@ -234,20 +558,29 @@ static int ppe_vp_netdev_event(struct no
+@@ -234,20 +559,29 @@ static int ppe_vp_netdev_event(struct no
  
  	mutex_lock(&vp->lock);
  	for (i = 0; i < PPE_VP_SLOTS; i++) {
@@ -1115,7 +1115,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  			carrier = PPE_VP_PORT_BASE + i;
  			carrier_up = netif_carrier_ok(dev);
  		}
-@@ -255,16 +588,8 @@ static int ppe_vp_netdev_event(struct no
+@@ -255,16 +589,8 @@ static int ppe_vp_netdev_event(struct no
  	}
  	mutex_unlock(&vp->lock);
  
@@ -1133,7 +1133,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	if (cleared)
  		synchronize_rcu();
  
-@@ -274,7 +599,7 @@ static int ppe_vp_netdev_event(struct no
+@@ -274,7 +600,7 @@ static int ppe_vp_netdev_event(struct no
  int ppe_vp_setup(struct ppe_device *ppe_dev)
  {
  	struct ppe_vp *vp;
@@ -1142,7 +1142,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  
  	/* Virtual ports are an APPE feature; nothing to do without them. */
  	if (!ppe_dev->variant->has_vports)
-@@ -287,16 +612,45 @@ int ppe_vp_setup(struct ppe_device *ppe_
+@@ -287,16 +613,45 @@ int ppe_vp_setup(struct ppe_device *ppe_
  	vp->ppe_dev = ppe_dev;
  	mutex_init(&vp->lock);
  	vp->notifier.notifier_call = ppe_vp_netdev_event;
@@ -1192,7 +1192,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  }
  
  void ppe_vp_teardown(struct ppe_device *ppe_dev)
-@@ -310,13 +664,23 @@ void ppe_vp_teardown(struct ppe_device *
+@@ -310,13 +665,23 @@ void ppe_vp_teardown(struct ppe_device *
  	ppe_dev->vp = NULL;
  	unregister_netdevice_notifier(&vp->notifier);
  
