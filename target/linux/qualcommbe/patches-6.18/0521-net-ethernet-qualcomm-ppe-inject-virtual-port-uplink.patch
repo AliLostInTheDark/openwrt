@@ -393,7 +393,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  #define EDMA_TXDESC_TSO_ENABLE_MASK		BIT(24)
  #define EDMA_TXDESC_TSO_ENABLE_SET(desc, x)	((desc)->word5 |= \
  				FIELD_PREP(EDMA_TXDESC_TSO_ENABLE_MASK, x))
-@@ -303,7 +332,11 @@ extern int edma_tx_mitigation_pkt_cnt;
+@@ -305,7 +334,11 @@ extern int edma_tx_mitigation_pkt_cnt;
  enum edma_tx_status edma_tx_ring_xmit(struct net_device *netdev,
  				      struct sk_buff *skb,
  			       struct edma_txdesc_ring *txdesc_ring,
