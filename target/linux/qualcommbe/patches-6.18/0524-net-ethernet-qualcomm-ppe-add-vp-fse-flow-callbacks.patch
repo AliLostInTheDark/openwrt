@@ -1,0 +1,149 @@
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Subject: [PATCH] net: ethernet: qualcomm: ppe: add VP FSE flow callbacks
+
+Allow out-of-tree wireless drivers (such as ath11k) to register flow
+add/delete callbacks for PPE Virtual Port offloaded flows so hardware
+RxOLE Flow Search Engine (FSE) entries stay synchronized with offloaded
+netfilter flowtable entries.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/ethernet/qualcomm/ppe/ppe_vp.c | 60 ++++++++++++++++++++++
+ include/soc/qcom/ppe_fse.h                 | 30 +++++++++++
+ 2 files changed, 90 insertions(+)
+ create mode 100644 include/soc/qcom/ppe_fse.h
+
+--- /dev/null
++++ b/include/soc/qcom/ppe_fse.h
+@@ -0,0 +1,30 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++
++#ifndef __SOC_QCOM_PPE_FSE_H__
++#define __SOC_QCOM_PPE_FSE_H__
++
++#include <linux/types.h>
++
++struct net_device;
++
++struct ppe_vp_fse_ops {
++	void (*flow_add)(struct net_device *dev, const u32 *src_ip,
++			 const u32 *dst_ip, u16 src_port, u16 dst_port,
++			 u8 protocol, bool is_ipv6);
++	void (*flow_del)(struct net_device *dev, const u32 *src_ip,
++			 const u32 *dst_ip, u16 src_port, u16 dst_port,
++			 u8 protocol, bool is_ipv6);
++};
++
++#if IS_ENABLED(CONFIG_QCOM_PPE)
++int ppe_vp_fse_register(const struct ppe_vp_fse_ops *ops);
++void ppe_vp_fse_unregister(const struct ppe_vp_fse_ops *ops);
++#else
++static inline int ppe_vp_fse_register(const struct ppe_vp_fse_ops *ops)
++{
++	return 0;
++}
++static inline void ppe_vp_fse_unregister(const struct ppe_vp_fse_ops *ops) {}
++#endif
++
++#endif /* __SOC_QCOM_PPE_FSE_H__ */
+--- a/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
++++ b/drivers/net/ethernet/qualcomm/ppe/ppe_vp.c
+@@ -44,6 +44,7 @@
+ #include <linux/regmap.h>
+ #include <linux/skbuff.h>
+ #include <net/ip.h>
++#include <soc/qcom/ppe_fse.h>
+ 
+ #include "edma.h"
+ #include "edma_tx.h"
+@@ -53,6 +54,69 @@
+ #include "ppe_regs.h"
+ #include "ppe_vp.h"
+ 
++static const struct ppe_vp_fse_ops __rcu *ppe_vp_fse_ops_ptr;
++static DEFINE_MUTEX(ppe_vp_fse_lock);
++
++int ppe_vp_fse_register(const struct ppe_vp_fse_ops *ops)
++{
++	int ret = 0;
++
++	mutex_lock(&ppe_vp_fse_lock);
++	if (rcu_dereference_protected(ppe_vp_fse_ops_ptr,
++				      lockdep_is_held(&ppe_vp_fse_lock)))
++		ret = -EBUSY;
++	else
++		rcu_assign_pointer(ppe_vp_fse_ops_ptr, ops);
++	mutex_unlock(&ppe_vp_fse_lock);
++
++	return ret;
++}
++EXPORT_SYMBOL_GPL(ppe_vp_fse_register);
++
++void ppe_vp_fse_unregister(const struct ppe_vp_fse_ops *ops)
++{
++	mutex_lock(&ppe_vp_fse_lock);
++	if (rcu_dereference_protected(ppe_vp_fse_ops_ptr,
++				      lockdep_is_held(&ppe_vp_fse_lock)) == ops)
++		RCU_INIT_POINTER(ppe_vp_fse_ops_ptr, NULL);
++	mutex_unlock(&ppe_vp_fse_lock);
++	synchronize_rcu();
++}
++EXPORT_SYMBOL_GPL(ppe_vp_fse_unregister);
++
++static void ppe_vp_fse_notify(struct ppe_device *ppe_dev, int vp,
++			      const struct ppe_vp_flow *flow, bool add)
++{
++	const struct ppe_vp_fse_ops *ops;
++	struct net_device *dev;
++	u32 sip[4] = {}, dip[4] = {};
++	int i;
++
++	rcu_read_lock();
++	ops = rcu_dereference(ppe_vp_fse_ops_ptr);
++	dev = ppe_vp_dev(ppe_dev, vp);
++	if (ops && dev) {
++		if (flow->key.is_ipv6) {
++			for (i = 0; i < 4; i++) {
++				sip[i] = ntohl(flow->key.sip.ip6.s6_addr32[i]);
++				dip[i] = ntohl(flow->key.dip.ip6.s6_addr32[i]);
++			}
++		} else {
++			sip[0] = ntohl(flow->key.sip.ip4);
++			dip[0] = ntohl(flow->key.dip.ip4);
++		}
++		if (add && ops->flow_add)
++			ops->flow_add(dev, sip, dip, ntohs(flow->key.sport),
++				      ntohs(flow->key.dport),
++				      flow->key.protocol, flow->key.is_ipv6);
++		else if (!add && ops->flow_del)
++			ops->flow_del(dev, sip, dip, ntohs(flow->key.sport),
++				      ntohs(flow->key.dport),
++				      flow->key.protocol, flow->key.is_ipv6);
++	}
++	rcu_read_unlock();
++}
++
+ /* The PPE CPU port, whose queue the EDMA rings drain. */
+ #define PPE_VP_CPU_PORT		0
+ 
+@@ -499,8 +553,10 @@ int ppe_vp_flow_add(struct ppe_device *p
+ 
+ 	ret = rhashtable_insert_fast(&vpt->slots[i].flows, &flow->node,
+ 				     ppe_vp_flow_params);
+-	if (!ret)
++	if (!ret) {
+ 		flow->inserted = true;
++		ppe_vp_fse_notify(ppe_dev, vp, flow, true);
++	}
+ 	return ret;
+ }
+ 
+@@ -512,6 +568,8 @@ void ppe_vp_flow_del(struct ppe_device *
+ 	if (!flow->inserted || !vpt || i < 0 || i >= PPE_VP_SLOTS)
+ 		return;
+ 
++	ppe_vp_fse_notify(ppe_dev, vp, flow, false);
++
+ 	rhashtable_remove_fast(&vpt->slots[i].flows, &flow->node,
+ 			       ppe_vp_flow_params);
+ 	flow->inserted = false;

@@ -1,0 +1,45 @@
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Subject: [PATCH] net: ethernet: qualcomm: edma: spread Tx completion IRQs over cores
+
+Like the Rx descriptor rings, EDMA exposes multiple Tx completion rings
+(txcmpl_8..31) per port/queue, but their IRQ affinity defaults to all CPUs
+(0-3), causing GICv2 to route all Tx completion interrupts to CPU 0.
+
+Set the affinity and hint of each Tx completion ring interrupt to
+cpumask_of(i % num_possible_cpus()) when requested, and clear the hint
+before free_irq() on error paths and teardown.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/ethernet/qualcomm/ppe/edma.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+--- a/drivers/net/ethernet/qualcomm/ppe/edma.c
++++ b/drivers/net/ethernet/qualcomm/ppe/edma.c
+@@ -423,6 +423,9 @@ static int edma_irq_register(void)
+ 			goto txcmpl_ring_intr_req_fail;
+ 		}
+ 
++		irq_set_affinity_and_hint(edma_ctx->intr_info.intr_txcmpl[i],
++					  cpumask_of(i % num_possible_cpus()));
++
+ 		pr_debug("TXCMPL ring: %d IRQ:%d request success: %s\n",
+ 			 txcmpl->ring_start + i,
+ 			 edma_ctx->intr_info.intr_txcmpl[i],
+@@ -501,6 +504,7 @@ rxdesc_irq_name_alloc_fail:
+ 	kfree(edma_rxdesc_irq_name);
+ rxdesc_irq_name_alloc_fail:
+ 	for (i = 0; i < txcmpl->num_rings; i++) {
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_txcmpl[i], NULL);
+ 		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
+ 		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
+ 			 (void *)&edma_ctx->txcmpl_rings[i]);
+@@ -821,6 +825,8 @@ void edma_destroy(struct ppe_device *ppe
+ 	/* Free IRQ for Tx cmpl rings. */
+ 	for (i = 0; i < txcmpl->num_rings; i++) {
+ 		synchronize_irq(edma_ctx->intr_info.intr_txcmpl[i]);
++		irq_update_affinity_hint(edma_ctx->intr_info.intr_txcmpl[i],
++					 NULL);
+ 
+ 		free_irq(edma_ctx->intr_info.intr_txcmpl[i],
+ 			 (void *)&edma_ctx->txcmpl_rings[i]);
