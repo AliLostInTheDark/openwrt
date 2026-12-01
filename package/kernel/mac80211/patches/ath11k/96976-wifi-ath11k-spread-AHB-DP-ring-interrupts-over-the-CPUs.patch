@@ -1,0 +1,83 @@
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Subject: [PATCH] wifi: ath11k: spread AHB DP ring interrupts over the CPUs
+
+Commit "wifi: ath11k: spread the DP ring interrupts over the CPUs" enabled
+spread_dp_irqs and CPU affinity spreading in pcic.c for PCI and hybrid-bus
+targets (such as QCN9074 and QCN6122), leaving AHB-based IPQ9574 radios
+pinned to CPU 0 on all four REO destination rings and TX completion rings.
+
+Enable spread_dp_irqs on ATH11K_HW_IPQ9574 and mirror the REO/TX ring CPU
+affinity spreading and teardown cleanup in ahb.c so both radios on IPQ9574
+platforms distribute datapath NAPI work across all cores.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/wireless/ath/ath11k/ahb.c  | 34 ++++++++++++++++++++++++--
+ drivers/net/wireless/ath/ath11k/core.c |  1 +
+ 2 files changed, 33 insertions(+), 2 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -478,8 +478,12 @@ static void ath11k_ahb_free_ext_irq_grp(
+ {
+ 	int j;
+ 
+-	for (j = 0; j < irq_grp->num_irq; j++)
+-		free_irq(ab->irq_num[irq_grp->irqs[j]], irq_grp);
++	for (j = 0; j < irq_grp->num_irq; j++) {
++		int irq = ab->irq_num[irq_grp->irqs[j]];
++
++		irq_update_affinity_hint(irq, NULL);
++		free_irq(irq, irq_grp);
++	}
+ 
+ 	netif_napi_del(&irq_grp->napi);
+ 	free_netdev(irq_grp->napi_ndev);
+@@ -571,6 +575,27 @@ static irqreturn_t ath11k_ahb_ext_interr
+ 	return IRQ_HANDLED;
+ }
+ 
++static void ath11k_ahb_ext_irq_set_affinity(struct ath11k_base *ab,
++					    int grp_id, int irq)
++{
++	const struct ath11k_hw_ring_mask *ring_mask = ab->hw_params.ring_mask;
++	unsigned int cpu;
++
++	/* Put each REO destination ring, over which the hardware hashes
++	 * the received frames, on its own CPU, and each TX completion ring
++	 * on the CPU after its number.
++	 */
++	if (ring_mask->rx[grp_id])
++		cpu = __ffs(ring_mask->rx[grp_id]);
++	else if (ring_mask->tx[grp_id])
++		cpu = __ffs(ring_mask->tx[grp_id]) + 1;
++	else
++		return;
++
++	cpu = cpumask_local_spread(cpu, dev_to_node(ab->dev));
++	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
++}
++
+ static int ath11k_ahb_config_ext_irq(struct ath11k_base *ab)
+ {
+ 	struct ath11k_hw_params *hw = &ab->hw_params;
+@@ -657,6 +682,9 @@ static int ath11k_ahb_config_ext_irq(str
+ 				goto err_request_irq;
+ 			}
+ 			ab->irq_num[irq_idx] = irq;
++
++			if (ab->hw_params.spread_dp_irqs)
++				ath11k_ahb_ext_irq_set_affinity(ab, i, irq);
+ 		}
+ 
+ 		irq_grp->num_irq = num_irq;
+--- a/drivers/net/wireless/ath/ath11k/core.c
++++ b/drivers/net/wireless/ath/ath11k/core.c
+@@ -109,6 +109,7 @@ static struct ath11k_hw_params ath11k_hw
+ 		.fixed_mem_region = true,
+ 		.static_window_map = false,
+ 		.hybrid_bus_type = false,
++		.spread_dp_irqs = true,
+ 		.fixed_fw_mem = false,
+ 		.support_off_channel_tx = false,
+ 		.supports_multi_bssid = false,
