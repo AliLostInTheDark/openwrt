@@ -183,7 +183,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  /**
   * edma_tx_complete - Reap Tx completion descriptors.
   * @work_to_do: Work to do.
-@@ -388,7 +412,7 @@ static u32 edma_tx_skb_nr_frags(struct e
+@@ -396,7 +420,7 @@ static u32 edma_tx_skb_nr_frags(struct e
  
  static void edma_tx_fill_desc(struct edma_port_priv *port_priv,
  				 struct edma_txdesc_pri *txd, struct sk_buff *skb,
@@ -192,7 +192,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  {
  	struct ppe_port *port = port_priv->ppe_port;
  	int port_id = port->port_id;
-@@ -427,6 +451,17 @@ static void edma_tx_fill_desc(struct edm
+@@ -435,6 +459,17 @@ static void edma_tx_fill_desc(struct edm
  		}
  	}
  
@@ -210,7 +210,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  	/* Set destination information in the descriptor. */
  	EDMA_TXDESC_SERVICE_CODE_SET(txd, PPE_EDMA_SC_BYPASS_ID);
  
-@@ -458,7 +493,8 @@ static void edma_tx_fill_desc(struct edm
+@@ -466,7 +501,8 @@ static void edma_tx_fill_desc(struct edm
  static struct edma_txdesc_pri *edma_tx_skb_first_desc(struct edma_port_priv *port_priv,
  						      struct edma_txdesc_ring *txdesc_ring,
  						      struct sk_buff *skb, u32 *hw_next_to_use,
@@ -220,7 +220,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  {
  	struct ppe_device *ppe_dev = edma_ctx->ppe_dev;
  	struct edma_txdesc_pri *txd = NULL;
-@@ -480,7 +516,7 @@ static struct edma_txdesc_pri *edma_tx_s
+@@ -488,7 +524,7 @@ static struct edma_txdesc_pri *edma_tx_s
  
  	EDMA_TXDESC_BUFFER_ADDR_SET(txd, buff_addr);
  	EDMA_TXDESC_POOL_ID_SET(txd, 0);
@@ -229,7 +229,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  
  	/* Set packet length in the descriptor. */
  	EDMA_TXDESC_DATA_LEN_SET(txd, buf_len);
-@@ -696,7 +732,7 @@ static u32 edma_tx_avail_desc(struct edm
+@@ -704,7 +740,7 @@ static u32 edma_tx_avail_desc(struct edm
   */
  enum edma_tx_status edma_tx_ring_xmit(struct net_device *netdev,
  				      struct sk_buff *skb, struct edma_txdesc_ring *txdesc_ring,
@@ -238,7 +238,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  {
  	struct edma_txdesc_stats *txdesc_stats = &txdesc_ring->txdesc_stats;
  	struct edma_port_priv *port_priv = netdev_priv(netdev);
-@@ -731,7 +767,7 @@ enum edma_tx_status edma_tx_ring_xmit(st
+@@ -739,7 +775,7 @@ enum edma_tx_status edma_tx_ring_xmit(st
  	 */
  	if (likely(!skb_is_nonlinear(skb))) {
  		txdesc = edma_tx_skb_first_desc(port_priv, txdesc_ring, skb,
@@ -247,7 +247,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  		if (unlikely(!txdesc)) {
  			netdev_dbg(netdev, "No descriptor available for ring %d\n",
  				   txdesc_ring->id);
-@@ -779,7 +815,7 @@ enum edma_tx_status edma_tx_ring_xmit(st
+@@ -787,7 +823,7 @@ enum edma_tx_status edma_tx_ring_xmit(st
  		}
  
  		txdesc = edma_tx_skb_first_desc(port_priv, txdesc_ring, skb,
@@ -256,7 +256,7 @@ Signed-off-by: Kenneth Kasilag <kenneth@kasilag.me>
  		if (unlikely(!txdesc)) {
  			netdev_dbg(netdev, "No non-linear descriptor available for ring %d\n",
  				   txdesc_ring->id);
-@@ -828,3 +864,98 @@ enum edma_tx_status edma_tx_ring_xmit(st
+@@ -836,3 +872,98 @@ enum edma_tx_status edma_tx_ring_xmit(st
  
  	return EDMA_TX_OK;
  }
