@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Shine- GH <4c.fce2@proton.me>
+Date: Wed, 2 Dec 2026 12:00:00 +0100
+Subject: [PATCH] mac80211: allow VHT connection mode on 2.4 GHz
+
+ieee80211_determine_ap_chan() unconditionally refuses VHT for a 2.4 GHz
+AP, even when the local 2 GHz sband opted into the vendor QAM-256
+extension. That makes a station which advertises vendor QAM-256 fail the
+AP mode check: it selects VHT in ieee80211_determine_our_sta_mode(),
+then the AP is classified as plain HT and the mismatch aborts the
+connection.
+
+Honour the sband capability when deciding whether the AP's VHT elements
+are usable. The VHT operation width stays NL80211_VHT_CHANWIDTH_USE_HT
+on this band, so the resulting chandef is still the HT 20/40 MHz one.
+Plain 2.4 GHz VHT elements from an AP that did not opt in are still
+ignored, and APs without VHT elements keep negotiating HT as before.
+
+Co-Authored-by: LLM
+Signed-off-by: Shine- GH <4c.fce2@proton.me>
+---
+ net/mac80211/mlme.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+--- a/net/mac80211/mlme.c
++++ b/net/mac80211/mlme.c
+@@ -340,7 +340,8 @@ ieee80211_determine_ap_chan(struct ieee8
+ 		if (sband->band == NL80211_BAND_5GHZ)
+ 			return IEEE80211_CONN_MODE_HT;
+ 		no_vht = true;
+-	} else if (sband->band == NL80211_BAND_2GHZ) {
++	} else if (sband->band == NL80211_BAND_2GHZ &&
++		   !sband->vht_cap.vendor_qam256_supported) {
+ 		no_vht = true;
+ 	} else if (!ieee80211_chandef_vht_oper(&sdata->local->hw,
+ 					       data->vht_cap_info,
+-- 
+2.53.0
