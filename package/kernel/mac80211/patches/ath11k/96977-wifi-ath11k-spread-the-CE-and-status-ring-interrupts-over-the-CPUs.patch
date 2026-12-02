@@ -1,0 +1,151 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Thu, 3 Dec 2026 12:00:00 +0530
+Subject: [PATCH] wifi: ath11k: spread the CE and status ring interrupts over
+ the CPUs
+
+The DP ring spreading places each REO destination ring and TX completion
+ring interrupt on its own CPU, but leaves two sets of interrupts at the
+default affinity, so the interrupt controller delivers all of them to
+CPU 0:
+
+- The copy engine interrupts, which carry WMI, HTT and the firmware's
+  per-PPDU statistics events. CE 1 to 3 fire continuously while traffic
+  flows.
+- The DP group without a REO or TX completion ring: monitor status, RX
+  error, WBM release, REO status and RXDMA.
+
+Put copy engine i on CPU i, wrapping, and pin the remaining DP group to
+CPU 0 explicitly, the one CPU that carries a REO ring but no TX
+completion ring. On a four-core IPQ9574 with QCN9074 this leaves CPU 0
+with one REO ring per radio, the status group and CE 0, and gives CPUs
+1 to 3 one CE each next to their REO and TX completion rings.
+
+This only applies where spread_dp_irqs is set. On PCI a copy engine is
+placed only when it has an MSI vector of its own. The affinity hint is
+cleared before each free_irq(), as for the DP rings.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/wireless/ath/ath11k/ahb.c  | 21 +++++++++++++++++++--
+ drivers/net/wireless/ath/ath11k/pcic.c | 25 +++++++++++++++++++++++--
+ 2 files changed, 42 insertions(+), 4 deletions(-)
+
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -505,6 +505,7 @@ static void ath11k_ahb_free_ce_irqs(struct ath11k_base *ab, int max_idx)
+ 		if (ath11k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
+ 			continue;
+ 		irq_idx = ATH11K_IRQ_CE0_OFFSET + i;
++		irq_update_affinity_hint(ab->irq_num[irq_idx], NULL);
+ 		free_irq(ab->irq_num[irq_idx], &ab->ce.ce_pipe[i]);
+ 	}
+ }
+@@ -583,14 +584,16 @@ static void ath11k_ahb_ext_irq_set_affinity(struct ath11k_base *ab,
+ 
+ 	/* Put each REO destination ring, over which the hardware hashes
+ 	 * the received frames, on its own CPU, and each TX completion ring
+-	 * on the CPU after its number.
++	 * on the CPU after its number. The remaining groups (monitor status,
++	 * RX error, WBM release, REO status, RXDMA) go on CPU 0, the one CPU
++	 * that carries a REO ring but no TX completion ring.
+ 	 */
+ 	if (ring_mask->rx[grp_id])
+ 		cpu = __ffs(ring_mask->rx[grp_id]);
+ 	else if (ring_mask->tx[grp_id])
+ 		cpu = __ffs(ring_mask->tx[grp_id]) + 1;
+ 	else
+-		return;
++		cpu = 0;
+ 
+ 	cpu = cpumask_local_spread(cpu, dev_to_node(ab->dev));
+ 	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
+@@ -700,6 +703,17 @@ err_request_irq:
+ 	return ret;
+ }
+ 
++/* Copy engine i carries one HTC service (WMI, HTT, ...); put pipe i on
++ * CPU i, wrapping, so the control path does not pile up on CPU 0.
++ */
++static void ath11k_ahb_ce_irq_set_affinity(struct ath11k_base *ab,
++					   int ce_id, int irq)
++{
++	unsigned int cpu = cpumask_local_spread(ce_id, dev_to_node(ab->dev));
++
++	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
++}
++
+ static int ath11k_ahb_config_irq(struct ath11k_base *ab)
+ {
+ 	int irq, irq_idx, i;
+@@ -729,6 +743,9 @@ static int ath11k_ahb_config_irq(struct ath11k_base *ab)
+ 		}
+ 
+ 		ab->irq_num[irq_idx] = irq;
++
++		if (ab->hw_params.spread_dp_irqs)
++			ath11k_ahb_ce_irq_set_affinity(ab, i, irq);
+ 	}
+ 
+ 	/* Configure external interrupts */
+--- a/drivers/net/wireless/ath/ath11k/pcic.c
++++ b/drivers/net/wireless/ath/ath11k/pcic.c
+@@ -358,6 +358,7 @@ static void ath11k_pcic_free_ce_irqs(struct ath11k_base *ab, int max_idx)
+ 		if (ath11k_ce_get_attr_flags(ab, i) & CE_ATTR_DIS_INTR)
+ 			continue;
+ 		irq_idx = ATH11K_PCI_IRQ_CE0_OFFSET + i;
++		irq_update_affinity_hint(ab->irq_num[irq_idx], NULL);
+ 		free_irq(ab->irq_num[irq_idx], &ab->ce.ce_pipe[i]);
+ 	}
+ }
+@@ -599,14 +600,16 @@ static void ath11k_pcic_ext_irq_set_affinity(struct ath11k_base *ab,
+ 
+ 	/* Put each REO destination ring, over which the hardware hashes
+ 	 * the received frames, on its own CPU, and each TX completion ring
+-	 * on the CPU after its number.
++	 * on the CPU after its number. The remaining groups (monitor status,
++	 * RX error, WBM release, REO status, RXDMA) go on CPU 0, the one CPU
++	 * that carries a REO ring but no TX completion ring.
+ 	 */
+ 	if (ring_mask->rx[grp_id])
+ 		cpu = __ffs(ring_mask->rx[grp_id]);
+ 	else if (ring_mask->tx[grp_id])
+ 		cpu = __ffs(ring_mask->tx[grp_id]) + 1;
+ 	else
+-		return;
++		cpu = 0;
+ 
+ 	cpu = cpumask_local_spread(cpu, dev_to_node(ab->dev));
+ 	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
+@@ -709,6 +712,17 @@ fail_allocate:
+ 	return ret;
+ }
+ 
++/* Copy engine i carries one HTC service (WMI, HTT, ...); put pipe i on
++ * CPU i, wrapping, so the control path does not pile up on CPU 0.
++ */
++static void ath11k_pcic_ce_irq_set_affinity(struct ath11k_base *ab,
++					    int ce_id, int irq)
++{
++	unsigned int cpu = cpumask_local_spread(ce_id, dev_to_node(ab->dev));
++
++	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
++}
++
+ int ath11k_pcic_config_irq(struct ath11k_base *ab)
+ {
+ 	struct ath11k_ce_pipe *ce_pipe;
+@@ -756,6 +770,13 @@ int ath11k_pcic_config_irq(struct ath11k_base *ab)
+ 		}
+ 
+ 		ab->irq_num[irq_idx] = irq;
++
++		/* Only a pipe with an MSI vector of its own can be placed */
++		if (ab->hw_params.spread_dp_irqs &&
++		    test_bit(ATH11K_FLAG_MULTI_MSI_VECTORS, &ab->dev_flags) &&
++		    msi_data_idx < msi_data_count)
++			ath11k_pcic_ce_irq_set_affinity(ab, i, irq);
++
+ 		msi_data_idx++;
+ 
+ 		ath11k_pcic_ce_irq_disable(ab, i);
