@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Md Sadre Alam <quic_mdalam@quicinc.com>
+Date: Thu, 16 Jul 2026 06:58:32 +0530
+Subject: [PATCH 3/3] spi: spi-qpic-snand: Handle Macronix quad read opcode 0x6b
+
+Add SPINAND_READ_MACRONIX (0x6b) to qcom_spi_cmd_mapping() so Macronix
+and compatible SPI-NAND devices using 1-1-4 quad read (0x6b) are
+supported in quad mode.
+
+Signed-off-by: Md Sadre Alam <quic_mdalam@quicinc.com>
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+--- a/drivers/spi/spi-qpic-snand.c
++++ b/drivers/spi/spi-qpic-snand.c
+@@ -52,6 +52,7 @@
+ #define SPINAND_READ_CACHE		0x0b
+ #define SPINAND_READ			0x13
+ #define SPINAND_READ_QUAD		0xeb
++#define SPINAND_READ_MACRONIX		0x6b
+ #define SPINAND_ERASE			0xd8
+ #define SPINAND_WRITE_EN		0x06
+ #define SPINAND_PROGRAM_EXECUTE		0x10
+@@ -1028,6 +1029,7 @@
+ 	case SPINAND_READ:
+ 	case SPINAND_READ_QUAD:
+ 	case SPINAND_READ_CACHE:
++	case SPINAND_READ_MACRONIX:
+ 		if (snandc->qspi->raw_rw) {
+ 			*cmd = (PAGE_ACC | LAST_PAGE | transfer_mode |
+ 					SPI_WP | SPI_HOLD | OP_PAGE_READ);
