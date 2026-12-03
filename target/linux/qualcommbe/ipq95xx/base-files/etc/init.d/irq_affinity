@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+
+START=93
+
+# The GIC delivers an IRQ left at the default affinity to CPU 0, which
+# already carries most of the network softirq load. Move the QPIC NAND
+# BAM (GIC SPI 146, hwirq 178) to the last CPU.
+boot() {
+	local dir
+
+	for dir in /sys/kernel/irq/*; do
+		[ "$(cat "$dir/hwirq" 2>/dev/null)" = 178 ] || continue
+		[ "$(cat "$dir/actions" 2>/dev/null)" = bam_dma ] || continue
+		echo 3 > "/proc/irq/${dir##*/}/smp_affinity_list"
+	done
+}

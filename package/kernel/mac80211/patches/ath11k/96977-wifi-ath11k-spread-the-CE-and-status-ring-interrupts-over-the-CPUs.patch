@@ -15,8 +15,9 @@ CPU 0:
 - The DP group without a REO or TX completion ring: monitor status, RX
   error, WBM release, REO status and RXDMA.
 
-Put copy engine i on CPU i, wrapping, and pin the remaining DP group to
-CPU 0 explicitly, the one CPU that carries a REO ring but no TX
+Put copy engine i on CPU i, wrapping, put monitor status ring i, which
+interrupts once per PPDU, on the i-th CPU from the last, and pin the
+remaining DP group to CPU 0 explicitly, the one CPU that carries a REO ring but no TX
 completion ring. On a four-core IPQ9574 with QCN9074 this leaves CPU 0
 with one REO ring per radio, the status group and CE 0, and gives CPUs
 1 to 3 one CE each next to their REO and TX completion rings.
@@ -27,9 +28,9 @@ cleared before each free_irq(), as for the DP rings.
 
 Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
 ---
- drivers/net/wireless/ath/ath11k/ahb.c  | 21 +++++++++++++++++++--
- drivers/net/wireless/ath/ath11k/pcic.c | 25 +++++++++++++++++++++++--
- 2 files changed, 42 insertions(+), 4 deletions(-)
+ drivers/net/wireless/ath/ath11k/ahb.c  | 26 ++++++++++++++++++++++----
+ drivers/net/wireless/ath/ath11k/pcic.c | 30 ++++++++++++++++++++++++++----
+ 2 files changed, 52 insertions(+), 6 deletions(-)
 
 --- a/drivers/net/wireless/ath/ath11k/ahb.c
 +++ b/drivers/net/wireless/ath/ath11k/ahb.c
@@ -41,26 +42,32 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		free_irq(ab->irq_num[irq_idx], &ab->ce.ce_pipe[i]);
  	}
  }
-@@ -583,14 +584,16 @@ static void ath11k_ahb_ext_irq_set_affinity(struct ath11k_base *ab,
+@@ -583,14 +584,21 @@ static void ath11k_ahb_ext_irq_set_affinity(struct ath11k_base *ab,
  
  	/* Put each REO destination ring, over which the hardware hashes
  	 * the received frames, on its own CPU, and each TX completion ring
 -	 * on the CPU after its number.
-+	 * on the CPU after its number. The remaining groups (monitor status,
-+	 * RX error, WBM release, REO status, RXDMA) go on CPU 0, the one CPU
-+	 * that carries a REO ring but no TX completion ring.
++	 * on the CPU after its number. Monitor status ring i, which takes an
++	 * interrupt per PPDU, goes on the i-th CPU from the last, away from
++	 * the busy CPU 0. The remaining groups (RX error, WBM release, REO
++	 * status, RXDMA) go on CPU 0, the one CPU that carries a REO ring
++	 * but no TX completion ring.
  	 */
  	if (ring_mask->rx[grp_id])
  		cpu = __ffs(ring_mask->rx[grp_id]);
  	else if (ring_mask->tx[grp_id])
  		cpu = __ffs(ring_mask->tx[grp_id]) + 1;
- 	else
+-	else
 -		return;
++	else if (ring_mask->rx_mon_status[grp_id])
++		cpu = nr_cpu_ids - 1 -
++		      min(__ffs(ring_mask->rx_mon_status[grp_id]), nr_cpu_ids - 1);
++	else
 +		cpu = 0;
  
  	cpu = cpumask_local_spread(cpu, dev_to_node(ab->dev));
  	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
-@@ -700,6 +703,17 @@ err_request_irq:
+@@ -700,6 +708,17 @@ err_request_irq:
  	return ret;
  }
  
@@ -78,7 +85,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  static int ath11k_ahb_config_irq(struct ath11k_base *ab)
  {
  	int irq, irq_idx, i;
-@@ -729,6 +743,9 @@ static int ath11k_ahb_config_irq(struct ath11k_base *ab)
+@@ -729,6 +748,9 @@ static int ath11k_ahb_config_irq(struct ath11k_base *ab)
  		}
  
  		ab->irq_num[irq_idx] = irq;
@@ -98,26 +105,32 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  		free_irq(ab->irq_num[irq_idx], &ab->ce.ce_pipe[i]);
  	}
  }
-@@ -599,14 +600,16 @@ static void ath11k_pcic_ext_irq_set_affinity(struct ath11k_base *ab,
+@@ -599,14 +600,21 @@ static void ath11k_pcic_ext_irq_set_affinity(struct ath11k_base *ab,
  
  	/* Put each REO destination ring, over which the hardware hashes
  	 * the received frames, on its own CPU, and each TX completion ring
 -	 * on the CPU after its number.
-+	 * on the CPU after its number. The remaining groups (monitor status,
-+	 * RX error, WBM release, REO status, RXDMA) go on CPU 0, the one CPU
-+	 * that carries a REO ring but no TX completion ring.
++	 * on the CPU after its number. Monitor status ring i, which takes an
++	 * interrupt per PPDU, goes on the i-th CPU from the last, away from
++	 * the busy CPU 0. The remaining groups (RX error, WBM release, REO
++	 * status, RXDMA) go on CPU 0, the one CPU that carries a REO ring
++	 * but no TX completion ring.
  	 */
  	if (ring_mask->rx[grp_id])
  		cpu = __ffs(ring_mask->rx[grp_id]);
  	else if (ring_mask->tx[grp_id])
  		cpu = __ffs(ring_mask->tx[grp_id]) + 1;
- 	else
+-	else
 -		return;
++	else if (ring_mask->rx_mon_status[grp_id])
++		cpu = nr_cpu_ids - 1 -
++		      min(__ffs(ring_mask->rx_mon_status[grp_id]), nr_cpu_ids - 1);
++	else
 +		cpu = 0;
  
  	cpu = cpumask_local_spread(cpu, dev_to_node(ab->dev));
  	irq_set_affinity_and_hint(irq, cpumask_of(cpu));
-@@ -709,6 +712,17 @@ fail_allocate:
+@@ -709,6 +717,17 @@ fail_allocate:
  	return ret;
  }
  
@@ -135,7 +148,7 @@ Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
  int ath11k_pcic_config_irq(struct ath11k_base *ab)
  {
  	struct ath11k_ce_pipe *ce_pipe;
-@@ -756,6 +770,13 @@ int ath11k_pcic_config_irq(struct ath11k_base *ab)
+@@ -756,6 +775,13 @@ int ath11k_pcic_config_irq(struct ath11k_base *ab)
  		}
  
  		ab->irq_num[irq_idx] = irq;
