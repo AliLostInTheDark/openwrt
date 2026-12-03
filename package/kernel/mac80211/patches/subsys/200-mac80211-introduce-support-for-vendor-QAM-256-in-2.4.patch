@@ -28,7 +28,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
 
 --- a/include/net/cfg80211.h
 +++ b/include/net/cfg80211.h
-@@ -364,11 +364,13 @@ struct ieee80211_sta_ht_cap {
+@@ -362,11 +362,13 @@ struct ieee80211_sta_ht_cap {
   * to describe 802.11ac VHT capabilities for an STA.
   *
   * @vht_supported: is VHT supported by the STA
@@ -44,8 +44,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
  };
 --- a/net/mac80211/mlme.c
 +++ b/net/mac80211/mlme.c
-@@ -6617,7 +6617,10 @@ ieee80211_determine_our_sta_mode(struct
- 	/* VHT - if we have - is fine, including 80 MHz, check 160 below again */
+@@ -6562,6 +6562,9 @@ ieee80211_determine_our_sta_mode(struct
  	if (sband->band != NL80211_BAND_2GHZ) {
  		conn->mode = IEEE80211_CONN_MODE_VHT;
  		conn->bw_limit = IEEE80211_CONN_BW_LIMIT_160;
@@ -57,7 +56,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
  	if (is_5ghz &&
 --- a/net/mac80211/sta_info.c
 +++ b/net/mac80211/sta_info.c
-@@ -3818,7 +3818,10 @@ ieee80211_sta_bw_capability(struct link
+@@ -3649,7 +3649,10 @@ ieee80211_sta_bw_capability(struct link_
  		return IEEE80211_STA_RX_BW_20;
  	}
  
@@ -71,8 +70,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
  				IEEE80211_STA_RX_BW_20;
 --- a/net/mac80211/util.c
 +++ b/net/mac80211/util.c
-@@ -1386,8 +1386,9 @@ static int ieee80211_put_preq_ies_band(s
- 		have_80mhz = true;
+@@ -1386,7 +1386,8 @@ static int ieee80211_put_preq_ies_band(s
  		break;
  	}
  
@@ -84,7 +82,7 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
  		if (skb_tailroom(skb) < 2 + sizeof(struct ieee80211_vht_cap))
 --- a/net/mac80211/vht.c
 +++ b/net/mac80211/vht.c
-@@ -123,6 +123,7 @@ ieee80211_vht_cap_ie_to_sta_vht_cap(stru
+@@ -124,6 +124,7 @@ ieee80211_vht_cap_ie_to_sta_vht_cap(stru
  	struct ieee80211_sta_vht_cap own_cap;
  	u32 cap_info, i;
  	u32 mpdu_len;
@@ -117,4 +115,3 @@ Signed-off-by: Christian Marangi <ansuelsmth@gmail.com>
  			return;
  	}
  
-
