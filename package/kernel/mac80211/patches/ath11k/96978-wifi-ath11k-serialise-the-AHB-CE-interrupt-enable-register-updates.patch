@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+Date: Thu, 3 Dec 2026 20:30:00 +0530
+Subject: [PATCH] wifi: ath11k: serialise the AHB CE interrupt enable register
+ updates
+
+All copy engines share the CE_HOST_IE registers. A CE interrupt handler
+clears its bit and the CE tasklet sets it again, each with an unlocked
+read-modify-write. While every CE interrupt ran on CPU 0 these updates
+rarely overlapped. With the copy engine interrupts spread over the CPUs,
+two CPUs can read the register at once and the later write drops the
+other CPU's change.
+
+On an IPQ9574 the CE 3 enable bit was lost under load. CE 3 carries the
+host to target WMI commands, so its send completions were never reaped,
+the ring filled up and every later WMI command failed with -ENOBUFS:
+
+  ath11k c000000.wifi: ce desc not available for wmi command 90113
+  ath11k c000000.wifi: failed to send WMI_REQUEST_STATS cmd
+
+Take a spinlock around the read-modify-write.
+
+Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
+---
+ drivers/net/wireless/ath/ath11k/ahb.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+--- a/drivers/net/wireless/ath/ath11k/ahb.c
++++ b/drivers/net/wireless/ath/ath11k/ahb.c
+@@ -266,20 +266,29 @@ static void ath11k_ahb_ext_grp_enable(st
+ 		enable_irq(irq_grp->ab->irq_num[irq_grp->irqs[i]]);
+ }
+
++/* The CE_HOST_IE registers are shared by all copy engines */
++static DEFINE_SPINLOCK(ath11k_ahb_ce_ie_lock);
++
+ static void ath11k_ahb_setbit32(struct ath11k_base *ab, u8 bit, u32 offset)
+ {
++	unsigned long flags;
+ 	u32 val;
+
++	spin_lock_irqsave(&ath11k_ahb_ce_ie_lock, flags);
+ 	val = ath11k_ahb_read32(ab, offset);
+ 	ath11k_ahb_write32(ab, offset, val | BIT(bit));
++	spin_unlock_irqrestore(&ath11k_ahb_ce_ie_lock, flags);
+ }
+
+ static void ath11k_ahb_clearbit32(struct ath11k_base *ab, u8 bit, u32 offset)
+ {
++	unsigned long flags;
+ 	u32 val;
+
++	spin_lock_irqsave(&ath11k_ahb_ce_ie_lock, flags);
+ 	val = ath11k_ahb_read32(ab, offset);
+ 	ath11k_ahb_write32(ab, offset, val & ~BIT(bit));
++	spin_unlock_irqrestore(&ath11k_ahb_ce_ie_lock, flags);
+ }
+
+ static void ath11k_ahb_ce_irq_enable(struct ath11k_base *ab, u16 ce_id)
