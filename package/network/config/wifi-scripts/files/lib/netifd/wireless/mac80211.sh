@@ -34,7 +34,7 @@ drv_mac80211_init_device_config() {
 	config_add_int radio beacon_int chanbw frag rts
 	config_add_int rxantenna txantenna txpower min_tx_power
 	config_add_int num_global_macaddr multiple_bssid
-	config_add_boolean noscan ht_coex acs_exclude_dfs background_radar
+	config_add_boolean noscan ht_coex acs_exclude_dfs background_radar vht_2g
 	config_add_array ht_capab
 	config_add_array channels
 	config_add_array scan_list
@@ -327,6 +327,14 @@ mac80211_hostapd_setup_base() {
 			HE*|EHT*) op_class=$((132 + $vht_oper_chwidth));;
 		esac
 		[ -n "$op_class" ] && append base_cfg "op_class=$op_class" "$N"
+	}
+	# 2.4 GHz VHT (vendor QAM-256) only with a VHT htmode or vht_2g
+	[ "$hwmode" = "a" ] || {
+		json_get_vars vht_2g:0
+		case "$htmode" in
+			VHT*) ;;
+			*) [ "$vht_2g" = 1 ] || enable_ac=0;;
+		esac
 	}
 	[ "$band" = "6g" ] && enable_ac=0
 

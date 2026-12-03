@@ -315,7 +315,13 @@ function device_htmode_append(config) {
 		append_vars(config, [ 'op_class' ]);
 	}
 
-	if (config.ieee80211ac) {
+	/* 2.4 GHz VHT is the non-standard vendor QAM-256 extension, which some
+	 * older clients mishandle. Advertise it only when asked for, through a
+	 * VHT htmode or the vht_2g option.
+	 */
+	let vht_2g = wildcard(config.htmode, 'VHT*') || config.vht_2g;
+
+	if (config.ieee80211ac && (config.hw_mode == 'a' || vht_2g)) {
 		/* VHT capab */
 		if (config.vht_oper_chwidth < 2) {
 			config.vht160 = 0;

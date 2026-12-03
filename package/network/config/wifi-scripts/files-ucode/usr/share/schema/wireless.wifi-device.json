@@ -758,6 +758,11 @@
 			"description": "Device type (only mac80211 supported)",
 			"type": "string"
 		},
+		"vht_2g": {
+			"description": "Advertise the vendor QAM-256 (VHT) extension on 2.4 GHz with an HE or EHT htmode. A VHT htmode enables it on its own",
+			"type": "boolean",
+			"default": false
+		},
 		"vht160": {
 			"description": "Supported channel widths. 0 == 160MHz and 80+80 MHz not supported, 1 == 160 MHz supported, 2 == 160MHz and 80+80 MHz supported",
 			"type": "number",
